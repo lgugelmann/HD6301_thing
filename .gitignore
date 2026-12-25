@@ -1,2 +1,4 @@
 build/
 stuff/
+.history/
+~*.lck
