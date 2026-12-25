@@ -11,6 +11,9 @@ How each issue was found:
 - **[datasheet]**: the design contradicts the datasheet
 - **[read]**: from reading the code or schematic only, not confirmed
 
+Not checked: the logic inside the GreenPAK designs (only which signal is on which
+pin), the Pico firmware, and anything on actual hardware.
+
 ## 1. IO board: before ordering the PCB
 
 Schematic and layout:
@@ -34,8 +37,8 @@ Schematic and layout:
   since the April 2025 routing commit.
 - [ ] Remove the outdated TODO note from the schematic. The RTC is done.
 
-GreenPAK designs. None of the three match the schematic, the ones for all other
-boards do. **[tool]**
+GreenPAK designs. The pin assignments of all three don't match the schematic. For
+all other boards they do. **[tool]**
 
 - [ ] U1, `io_address_decoding`: A4 to A10 are on different pins. A4 is expected
   on IO8 and A5 to A10 on IO5 to IO0, but the board has A4 to A9 on IO5 to IO0
@@ -43,6 +46,8 @@ boards do. **[tool]**
 - [ ] U3, `io_ps2`: PS/2 clock and data, SD_KBD_OE, and the keyboard IRQ are all
   on different pins. The design has the data bits on IO1 and IO8 to IO14, the
   board on IO5 and IO8 to IO14. Check their order too.
+  PS/2 needs pull-ups on clock and data and there are none on the board, so
+  enable the internal ones on the new pins.
 - [ ] U5, `io_spi_delay`: made for the other chip package (STQFN, the board has
   TSSOP) and all signals are on different pins. The board also has the clear
   signal of the '595 on it, which has no counterpart in the design.
@@ -54,8 +59,9 @@ boards do. **[tool]**
 - [ ] Find out whether the keyboard still stalls: run `w65c22_kbd` and type, also
   during SD card reads. The January 2026 fix in `io.inc` (CA1 flag no
   longer cleared by accident) may have solved it, but nothing confirms that.
-- [ ] Order the RTC parts: MCP7940N-I/P and a 32.768 kHz crystal with 6 to 9 pF
-  load capacitance. 12.5 pF ones are explicitly not recommended.
+- [ ] Order the RTC parts: MCP7940N-I/P and a 32.768 kHz crystal with ~6 pF
+  load capacitance to match C9 and C10. The chip supports 6 to 9 pF, but 9 pF
+  needs different capacitors. 12.5 pF is explicitly not recommended.
 - [ ] Test the RTC, also while typing.
 
 ## 3. ROM bugs
@@ -79,6 +85,10 @@ boards do. **[tool]**
   `file_init` already, before `start` means to enable them. **[read]**
 - [ ] `sd_card_initialize` waits forever for a card that never becomes ready, and
   `wait_busy` for one that stays busy. This hangs the boot. **[read]**
+- [ ] `file_close` and `file_read` accept the error codes of `file_open` (128 and
+  up) as file descriptors, because they check with a signed branch. Closing one
+  overwrites a byte of unrelated memory. `bhs` instead of `bge` should fix it.
+  **[test]**
 - [ ] `file_read` ignores errors from `fat_cluster_offset` and reads some
   arbitrary sector instead. **[read]**
 - [ ] With NumLock on, keyboards send extra shift codes around the arrow keys,
@@ -127,6 +137,10 @@ These work, there is no rush. The bus connections of all boards are consistent.
   onto it. Jumpers for the power rails, power filtering.
 - Pico graphics: reset button, power-up problems, reads and interrupts.
 - OPL3: I2C pull-ups for the GreenPAK, volume doesn't go all the way down.
+- Design rule checks: 17 clearance violations on the programmer (down to 0.12 mm
+  instead of 0.2 mm), 2 on the CPU board plus 3 overlapping courtyards, and the
+  two 5V pins of the bus connector aren't connected to each other in
+  `board_template`. **[tool]**
 
 ## 8. Cleanup
 
