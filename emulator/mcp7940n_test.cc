@@ -2,6 +2,9 @@
 
 #include <gtest/gtest.h>
 
+#include <ctime>
+#include <vector>
+
 #include "ioport.h"
 
 namespace eight_bit {
@@ -14,12 +17,10 @@ class MCP7940NTest : public ::testing::Test {
   MCP7940NTest() : port_a_("Test Port A") {}
 
   void SetUp() override {
-    mcp7940n_ = MCP7940N::create(&port_a_);
+    mcp7940n_ = MCP7940N::create(&port_a_, [this] { return now_; });
     // Both lines floating high (idle).
     ddr_ = 0;
     port_a_.write_data_direction_register(ddr_);
-    // Simulate pull-up resistors: SDA/SCL read as 1 when not driven.
-    port_a_.provide_inputs(0xFF, 0xFF);
   }
 
   // --- Low-level line control ---
@@ -114,6 +115,16 @@ class MCP7940NTest : public ::testing::Test {
     return out;
   }
 
+  // Write consecutive registers starting at `start_reg`.
+  void WriteRegs(uint8_t start_reg, const std::vector<uint8_t>& data) {
+    SendStart();
+    SendByte(0xDE);
+    SendByte(start_reg);
+    for (uint8_t byte : data) SendByte(byte);
+    SendStop();
+  }
+
+  std::time_t now_ = 1'000'000'000;
   IOPort port_a_;
   std::unique_ptr<MCP7940N> mcp7940n_;
   uint8_t ddr_ = 0;
@@ -240,6 +251,76 @@ TEST_F(MCP7940NTest, SecondTransactionAfterStopWorks) {
   // Both should be valid BCD seconds.
   EXPECT_LE((first[0]  & 0x7Fu) >> 4u, 5u);
   EXPECT_LE((second[0] & 0x7Fu) >> 4u, 5u);
+}
+
+// --- I2C lines ---
+
+TEST_F(MCP7940NTest, IdleLinesArePulledUp) {
+  EXPECT_EQ(port_a_.read_input_register() & 0x03, 0x03);
+}
+
+TEST_F(MCP7940NTest, NoAckIfOutputRegisterDrivesLinesHigh) {
+  // With 1s in the output register switching the pins to outputs doesn't pull
+  // the lines low, so nothing we do is visible on the bus.
+  port_a_.write_output_register(0x03);
+  SendStart();
+  EXPECT_FALSE(SendByte(0xDE));
+}
+
+TEST_F(MCP7940NTest, OtherAddressesAreNotAcked) {
+  SendStart();
+  EXPECT_FALSE(SendByte(0x3F << 1));
+  EXPECT_FALSE(SendByte(0x00));
+  SendStop();
+  SendStart();
+  EXPECT_TRUE(SendByte(0xDE));
+  SendStop();
+}
+
+// --- Timekeeping ---
+
+TEST_F(MCP7940NTest, StartsWithHostTime) {
+  std::tm expected = {};
+  localtime_r(&now_, &expected);
+  auto regs = ReadRegs(0x00, 7);
+  auto bcd = [](uint8_t v) { return (v >> 4) * 10 + (v & 0x0F); };
+  EXPECT_EQ(bcd(regs[0] & 0x7F), expected.tm_sec);
+  EXPECT_EQ(bcd(regs[1]), expected.tm_min);
+  EXPECT_EQ(bcd(regs[2]), expected.tm_hour);
+  EXPECT_EQ(regs[3] & 0x07, expected.tm_wday + 1);
+  EXPECT_EQ(bcd(regs[4]), expected.tm_mday);
+  EXPECT_EQ(bcd(regs[5] & 0x1F), expected.tm_mon + 1);
+  EXPECT_EQ(bcd(regs[6]), expected.tm_year % 100);
+}
+
+TEST_F(MCP7940NTest, WrittenTimeKeepsRunning) {
+  // Thursday (5) 2026-12-31 23:59:58
+  WriteRegs(0x00, {0x80 | 0x58, 0x59, 0x23, 0x08 | 5, 0x31, 0x12, 0x26});
+  now_ += 1;
+  EXPECT_EQ(ReadRegs(0x00, 7),
+            (std::vector<uint8_t>{0xD9, 0x59, 0x23, 0x2D, 0x31, 0x12, 0x26}));
+  now_ += 1;
+  EXPECT_EQ(ReadRegs(0x00, 7),
+            (std::vector<uint8_t>{0x80, 0x00, 0x00, 0x2E, 0x01, 0x01, 0x27}));
+}
+
+TEST_F(MCP7940NTest, TwelveHourMode) {
+  WriteRegs(0x00, {0x80 | 0x59, 0x59, 0x40 | 0x11});  // 11:59:59 AM
+  now_ += 1;
+  EXPECT_EQ(ReadRegs(0x00, 3), (std::vector<uint8_t>{0x80, 0x00, 0x72}));
+}
+
+TEST_F(MCP7940NTest, LeapYear) {
+  WriteRegs(0x00, {0x80 | 0x59, 0x59, 0x23, 0x01, 0x28, 0x02, 0x28});
+  now_ += 1;
+  EXPECT_EQ(ReadRegs(0x04, 3), (std::vector<uint8_t>{0x29, 0x22, 0x28}));
+}
+
+TEST_F(MCP7940NTest, ClearingSTStopsTheClock) {
+  WriteRegs(0x00, {0x30, 0x15, 0x10});
+  now_ += 100;
+  EXPECT_EQ(ReadRegs(0x00, 3), (std::vector<uint8_t>{0x30, 0x15, 0x10}));
+  EXPECT_EQ(ReadRegs(0x03, 1)[0] & 0x20, 0);  // OSCRUN
 }
 
 }  // namespace
