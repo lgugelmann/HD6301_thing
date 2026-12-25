@@ -23,6 +23,8 @@ IO_IRQ_T1  = %01000000
 IO_IRQ_ANY = %10000000
 
 IO_PORTA_OE_MASK = %00000100
+; SCL and SDA, see i2c.inc. The output register needs to stay 0 for these.
+IO_PORTA_I2C_MASK = %00000011
 
 io_init:
         ; Set up port A to drive the the SD/Keyboard select bit
@@ -81,6 +83,10 @@ io_irq:
 
         ; Set the keyboard to output on port B
         lda IO_ORA
+        ; Reading port A returns the pin levels, not the output register. The I2C
+        ; lines are pulled up when idle, so without the mask we'd write 1s to
+        ; their output bits and i2c.inc could no longer drive them low.
+        and a,#~IO_PORTA_I2C_MASK
         ora a,#IO_PORTA_OE_MASK
         sta IO_ORA
         ; We're in interrupt context, nobody gets to change ORA under our
