@@ -61,8 +61,8 @@ class W65C22ToSPIGlue {
   // Callback for the clock input port. Writes the inverted bit to
   // clk_out_port_.
   void clk_bit_in(uint8_t data);
-  // Callback for the MISO input port. Shifts in the bits and presents them to
-  // parallel_out_port_ once 8 bits are received.
+  // Called with the MISO input port state on each rising clock edge. Shifts in
+  // the bits and presents them to parallel_out_port_ once 8 bits are received.
   void miso_bit_in(uint8_t data);
 
   IOPort clk_out_port_;

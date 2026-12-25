@@ -38,18 +38,21 @@ TEST_F(W65C22ToSPIGlueTest, MisoBitInWritesToParallelOut) {
   output_switch_->write_output_register(1 << kOutputSwitchPin);
   ASSERT_EQ(parallel_out_->read_input_register(), 0);
 
-  IOPort* miso_port = w65c22_to_spi_glue_->miso_port();
-  miso_port->write_output_register(0);                              // 0
-  miso_port->write_output_register(W65C22ToSPIGlue::kMisoBitmask);  // 01
-  EXPECT_EQ(parallel_out_->read_input_register(), 0);  // Not got to 8 bits yet
-  miso_port->write_output_register(W65C22ToSPIGlue::kMisoBitmask);  // 011
-  miso_port->write_output_register(0);                              // 0110
-  miso_port->write_output_register(W65C22ToSPIGlue::kMisoBitmask);  // 01101
-  miso_port->write_output_register(0);                              // 011010
-  miso_port->write_output_register(W65C22ToSPIGlue::kMisoBitmask);  // 0110101
-  EXPECT_EQ(parallel_out_->read_input_register(), 0);  // No write yet
-  miso_port->write_output_register(0);                 // 01101010
-  // 8 bits written, should be written to parallel_out_
+  // MISO is sampled one tick after the (inverted) input clock goes low.
+  auto shift_in = [this](bool bit) {
+    w65c22_to_spi_glue_->miso_port()->provide_inputs(
+        bit ? W65C22ToSPIGlue::kMisoBitmask : 0, W65C22ToSPIGlue::kMisoBitmask);
+    clk_in_->write_output_register(0);
+    w65c22_to_spi_glue_->tick();
+    clk_in_->write_output_register(1);
+    w65c22_to_spi_glue_->tick();
+  };
+  for (bool bit : {false, true, true, false, true, false, true}) {
+    shift_in(bit);
+    EXPECT_EQ(parallel_out_->read_input_register(), 0);  // Not at 8 bits yet
+  }
+  shift_in(false);
+  // 8 bits shifted in, should be written to parallel_out_
   EXPECT_EQ(parallel_out_->read_input_register(), 0b01101010);
 }
 

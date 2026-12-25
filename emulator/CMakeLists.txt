@@ -138,6 +138,7 @@ add_executable(emulator_tests
     hd6301_serial.cc
     hexdump_test.cc
     ioport.cc
+    ioport_test.cc
     hexdump.cc
     mcp7940n.cc
     mcp7940n_test.cc

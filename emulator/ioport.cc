@@ -12,9 +12,9 @@ namespace eight_bit {
 IOPort::IOPort(std::string_view name) : name_(name) {}
 
 uint8_t IOPort::read_input_register() {
-  uint8_t read_data = input_register_;
   // Bits set as outputs are returned as the last written data.
-  read_data |= output_register_ & data_direction_;
+  uint8_t read_data = (input_register_ & ~data_direction_) |
+                      (output_register_ & data_direction_);
   VLOG(4) << "Read from " << name_ << ": "
           << absl::Hex(read_data, absl::kZeroPad2);
   return read_data;
@@ -32,7 +32,7 @@ void IOPort::write_output_register(uint8_t data) {
 }
 
 void IOPort::provide_inputs(uint8_t data, uint8_t mask) {
-  input_register_ = (input_register_ & ~mask) | data;
+  input_register_ = (input_register_ & ~mask) | (data & mask);
   for (const auto& callback : input_change_callbacks_) {
     callback(input_register_);
   }

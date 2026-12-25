@@ -67,9 +67,8 @@ W65C22ToSPIGlue::W65C22ToSPIGlue(IOPort* clk_in_port, uint8_t clk_in_pin,
       keyboard_irq_mask_(1 << keyboard_irq_pin),
       parallel_out_port_(parallel_out_port) {
   clk_out_port_.write_data_direction_register(kClkBitmask);
-  miso_port_.write_data_direction_register(kMisoBitmask);
-  miso_port_.register_output_change_callback(
-      [this](uint8_t data) { miso_bit_in(data); });
+  // MISO is driven by the SPI device, so it's an input here.
+  miso_port_.write_data_direction_register(0);
   clk_in_port_->register_output_change_callback(
       [this](uint8_t data) { clk_bit_in(data); });
   output_switch_port_->register_output_change_callback([this](uint8_t data) {
