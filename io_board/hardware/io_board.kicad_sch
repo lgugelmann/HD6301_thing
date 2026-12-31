@@ -12948,7 +12948,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_Card:microSD_HC_Hirose_DM3D-SF"
+		(property "Footprint" "own_footprints:microSD_HC_Hirose_DM3D-SF_HandSolder"
 			(at 283.21 125.73 0)
 			(hide yes)
 			(show_name no)
