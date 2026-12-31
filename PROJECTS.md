@@ -1,8 +1,8 @@
 # Project list
 
 Status as of 2026-12-25, after going over all schematics, layouts, GreenPAK
-designs, the ROM, and the emulator. The IO board comes first, everything else is
-independent of it.
+designs, the ROM, and the emulator (IO board layout: 2026-12-31). The IO board
+comes first, everything else is independent of it.
 
 How each issue was found:
 
@@ -18,24 +18,10 @@ pin), the Pico firmware, and anything on actual hardware.
 
 Schematic and layout:
 
-- [ ] **Move the SD chip select input of U5 to a 5V pin.** CA2 of the 65C22 (5V)
-  goes to IO13. IO7 to IO14 run off VDD2, which is 3.3V here, and the limit is
-  0.3V above that. The note in the schematic that VDD2 pins are VDD tolerant is
-  wrong. IO0 (pin 19) is free, on the 5V side, and what the existing GreenPAK
-  design uses. **[datasheet]**
-- [ ] **Decide on the 65C22 variant.** The IRQ output of the W65C22S also drives
-  high, which fights the other boards on the shared open-drain IRQ line. Either
-  use a W65C22N, or add a low-drop diode in series (cathode to the 65C22). Check
-  which one is on the breadboard. **[datasheet]**
-- [ ] Add a ~10k pull-up to 3.3V on SD_DO. Nothing drives it without a card, or
-  while the card isn't selected, but the SD code relies on reading `$ff`.
-  Consider the same for the unused DAT1/DAT2. **[read]**
-- [ ] Consider a pull-up on CA2, so that the SD card isn't selected at random
-  between reset and `spi_init`. **[read]**
-- [ ] Fix the open courtyard outline of the battery holder BT1. **[tool]**
+- [ ] Print the board at 1:1 and check the battery holder (Linx BAT-HLD-001)
+  against the real part. Its two drawings disagree about the pad positions.
 - [ ] Check that the PS/2 port lines up with the ports on the other boards. Open
   since the April 2025 routing commit.
-- [ ] Remove the outdated TODO note from the schematic. The RTC is done.
 
 GreenPAK designs. The pin assignments of all three don't match the schematic. For
 all other boards they do. **[tool]**
@@ -51,6 +37,8 @@ all other boards they do. **[tool]**
 - [ ] U5, `io_spi_delay`: made for the other chip package (STQFN, the board has
   TSSOP) and all signals are on different pins. The board also has the clear
   signal of the '595 on it, which has no counterpart in the design.
+  Enable the internal pull-up on the SD chip select input (IO3, from CA2 of the
+  65C22), so that the card isn't selected at random between reset and `spi_init`.
 - [ ] Don't program the current files onto the new board: some outputs would end
   up on pins that other chips drive.
 

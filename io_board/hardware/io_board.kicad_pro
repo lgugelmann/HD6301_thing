@@ -70,7 +70,24 @@
         }
       },
       "diff_pair_dimensions": [],
-      "drc_exclusions": [],
+      "drc_exclusions": [
+        [
+          "starved_thermal|31750000|61756000|9bd99125-0970-4507-aaca-f187a73d3f17|33c0cf03-6df4-4c24-9905-e07411161390|F.Cu",
+          ""
+        ],
+        [
+          "starved_thermal|55880000|36322000|9bd99125-0970-4507-aaca-f187a73d3f17|4b93f40c-883f-4006-bacf-12935087edb6|F.Cu",
+          ""
+        ],
+        [
+          "starved_thermal|61468000|76178500|9bd99125-0970-4507-aaca-f187a73d3f17|c1be5bc0-457d-4d04-b633-79a8b3d6d5b9|F.Cu",
+          ""
+        ],
+        [
+          "starved_thermal|94748679|38093319|9bd99125-0970-4507-aaca-f187a73d3f17|bc2e3d1e-f187-4585-89f1-248a41631206|F.Cu",
+          ""
+        ]
+      ],
       "meta": {
         "version": 2
       },
@@ -524,7 +541,7 @@
         "pcb_color": "rgba(0, 0, 0, 0.000)",
         "priority": 0,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
-        "track_width": 0.2,
+        "track_width": 0.4,
         "tuning_profile": "",
         "via_diameter": 0.8,
         "via_drill": 0.4
