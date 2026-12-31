@@ -5250,7 +5250,7 @@
 			(embedded_fonts no)
 		)
 	)
-	(text "TODO:\n- i2c clock\n- Figure out if GreenPAK are VDD tolerant on the VDD2 side (for cs pin)"
+	(text "TODO:\n- i2c clock"
 		(exclude_from_sim no)
 		(at 219.456 60.452 0)
 		(effects
@@ -5260,17 +5260,6 @@
 			(justify left top)
 		)
 		(uuid "44eac68c-df8b-4025-b2ce-998cc0a78e7e")
-	)
-	(text "VDD2 pins are\nVDD tolerant"
-		(exclude_from_sim no)
-		(at 173.736 129.794 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left top)
-		)
-		(uuid "d4d1f294-3d83-4d5c-8ccb-3149027b47b8")
 	)
 	(junction
 		(at 92.71 38.1)
@@ -5349,6 +5338,12 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "4742009e-df73-4443-be4e-e38c56bf0018")
+	)
+	(junction
+		(at 190.5 115.57)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "0a124b79-7c3d-49d4-a75c-8170018427b1")
 	)
 	(junction
 		(at 38.1 165.1)
@@ -5501,7 +5496,7 @@
 		(uuid "20325439-5662-4c48-adaa-618eeef2df92")
 	)
 	(no_connect
-		(at 153.67 128.27)
+		(at 171.45 135.89)
 		(uuid "231ee2ff-1106-42a0-899d-27e7e516607b")
 	)
 	(no_connect
@@ -6204,13 +6199,23 @@
 	)
 	(wire
 		(pts
-			(xy 66.04 123.19) (xy 97.79 123.19)
+			(xy 66.04 123.19) (xy 72.39 123.19)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "2c82f395-75e3-4320-a2b5-9fe54121a014")
+	)
+	(wire
+		(pts
+			(xy 80.01 123.19) (xy 97.79 123.19)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "044d65a1-6ecc-4ecd-95ab-f2601e2362e4")
 	)
 	(wire
 		(pts
@@ -7294,13 +7299,33 @@
 	)
 	(wire
 		(pts
-			(xy 190.5 77.47) (xy 190.5 148.59)
+			(xy 190.5 77.47) (xy 190.5 115.57)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "927acace-d9fc-4d72-8ed2-faaeeac0570d")
+	)
+	(wire
+		(pts
+			(xy 190.5 115.57) (xy 190.5 148.59)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "fd13dbce-2b15-455b-a457-895470731208")
+	)
+	(wire
+		(pts
+			(xy 190.5 115.57) (xy 198.12 115.57)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "573e1d96-4270-4a0a-b257-2933adcf5acc")
 	)
 	(wire
 		(pts
@@ -8402,7 +8427,7 @@
 		)
 		(uuid "1dc4bc77-a0f7-4089-a0a7-5445ff0bff00")
 	)
-	(label "~{IRQ}"
+	(label "~{VIA_IRQ}"
 		(at 97.79 123.19 180)
 		(effects
 			(font
@@ -8733,12 +8758,12 @@
 		(uuid "7ec69a96-3bdf-44b1-88ea-bb4dafa1f873")
 	)
 	(label "~{SLG_SD_CS}"
-		(at 171.45 135.89 0)
+		(at 153.67 128.27 180)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify right bottom)
 		)
 		(uuid "88e09325-571d-4e3f-93a2-e6d8564ad9af")
 	)
@@ -12617,6 +12642,88 @@
 		)
 	)
 	(symbol
+		(lib_id "Device:R_Small")
+		(at 198.12 113.03 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "eadbe732-3b23-463d-be6d-7cec393e1031")
+		(property "Reference" "R11"
+			(at 200.66 111.7599 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "10k"
+			(at 200.66 114.2999 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
+			(at 198.12 113.03 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 198.12 113.03 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Resistor, small symbol"
+			(at 198.12 113.03 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "2"
+			(uuid "3dbceaf3-79ef-405f-8f52-e35111eb7bfc")
+		)
+		(pin "1"
+			(uuid "106d6eaf-c22a-4ef0-9695-cef5a08f7eb5")
+		)
+		(instances
+			(project "io_board"
+				(path "/9a0d46a3-4768-4dac-8f10-2d7145cbddfa"
+					(reference "R11")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "Device:Crystal_Small")
 		(at 92.71 44.45 90)
 		(mirror x)
@@ -12931,6 +13038,84 @@
 			(project "io_board"
 				(path "/9a0d46a3-4768-4dac-8f10-2d7145cbddfa"
 					(reference "#PWR031")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:+3.3V")
+		(at 198.12 110.49 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "2a2726d4-2ea1-4485-9736-0f349b5c60a3")
+		(property "Reference" "#PWR039"
+			(at 198.12 114.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+3.3V"
+			(at 198.12 105.41 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 198.12 110.49 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 198.12 110.49 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"+3.3V\""
+			(at 198.12 110.49 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "d3f2715c-1035-4b87-a2a6-cd8aea30e76f")
+		)
+		(instances
+			(project "io_board"
+				(path "/9a0d46a3-4768-4dac-8f10-2d7145cbddfa"
+					(reference "#PWR039")
 					(unit 1)
 				)
 			)
@@ -13345,6 +13530,88 @@
 			(project "io_board"
 				(path "/9a0d46a3-4768-4dac-8f10-2d7145cbddfa"
 					(reference "D1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Diode:BAT54W")
+		(at 76.2 123.19 180)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "88e7f4bd-d520-4dbb-a8a0-720ecd1598aa")
+		(property "Reference" "D2"
+			(at 71.12 125.73 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "BAT54W"
+			(at 77.47 125.73 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-323_SC-70"
+			(at 76.2 118.745 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "https://assets.nexperia.com/documents/data-sheet/BAT54W_SER.pdf"
+			(at 76.2 123.19 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Schottky barrier diode, SOT-323"
+			(at 76.2 123.19 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "bd0267d0-9b38-4ca2-8781-cefb9376a459")
+		)
+		(pin "2"
+			(uuid "e17849f3-b630-43db-9a3e-621622cb0f8f")
+		)
+		(pin "3"
+			(uuid "6f835f8a-2b30-425b-b2fb-5dc0dddcfa03")
+		)
+		(instances
+			(project "io_board"
+				(path "/9a0d46a3-4768-4dac-8f10-2d7145cbddfa"
+					(reference "D2")
 					(unit 1)
 				)
 			)
