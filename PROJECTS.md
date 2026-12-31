@@ -123,12 +123,6 @@ First power-up of the IO board:
 
 ## 4. FAT16
 
-- [ ] Finish support for directories with more than one sector (in progress, not
-  committed). `file_ls` and `find_dir_entry` need to go back to the first sector:
-  after searching a large directory once, the next search starts from wherever
-  the last one stopped. **[test]**
-- [ ] Add tests with an SD card stub that returns different data per sector. The
-  current one never changes the buffer, which is why they don't catch the above.
 - [ ] Use more than one FAT sector (currently limits us to 254 clusters).
 - [ ] Support cards with an MBR.
 - [ ] Write support. Goal: persistent high scores in Snake.

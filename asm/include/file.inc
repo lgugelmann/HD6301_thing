@@ -23,6 +23,7 @@ __file_inc = 1
 ; - File size at most 0xffff bytes (64k), this also implies at most 128 clusters
 ;   per file.
 ; - Only clusters 0..254 can be used in the FAT
+; - At most 256 sectors (4096 entries) per directory
 
 ; Technically this can change, but it's almost always 512. The code assumes that
 ; the sector size is 512 and the init code bails out if the partition is set up
@@ -80,6 +81,14 @@ FAT_DIR_ATTR_ARCHIVE = $20
         ; start. We only support up to 255 sectors per FAT so this is just one
         ; byte. $ff is explicitly not a valid sector number.
         reserve_system_memory fat_buffer_sector, 1
+
+        ; Cluster number of the currently loaded directory (0 = root directory).
+        ; Used by fat_load_next_dir_sector to follow the FAT chain for subdirs.
+        reserve_system_memory fat_current_dir_cluster, 2
+        ; Index (0-based) of the directory sector currently loaded in
+        ; fat_current_dir_buffer. Any nonzero value makes fat_rewind_dir load
+        ; the first sector again.
+        reserve_system_memory fat_current_dir_sector_idx, 1
 
         ;
         ; Data structures for file descriptors
@@ -141,6 +150,7 @@ file_init:
         bne .loop
 
         clr fat_dir_guard_byte
+        clr fat_current_dir_sector_idx
 
         jsr sd_card_initialize
 
@@ -284,8 +294,13 @@ file_cd:
         byt "Could not find directory\0"
 
 ; Change working directory to the directory entry at the cluster number in X. If
-; the number is 0, change to the root directory instead.
+; the number is 0, change to the root directory instead. Returns 0 in A on
+; success. Otherwise prints an error and returns an error number >127. Z is set on
+; success and cleared on error. Clobbers B, X.
 file_cd_cluster:
+        stx fat_current_dir_cluster    ; remember cluster (0 = root) for multi-sector
+        clr fat_current_dir_sector_idx ; reset sector index to first sector
+
         cpx #0
         bne .nonzero_cluster
 
@@ -305,18 +320,37 @@ file_cd_cluster:
         jsr sd_card_read_block
         tst a
         beq .end
-        jmp read_error
+        ; We don't know what's in the buffer now. Make sure that the next access
+        ; to the directory loads it again.
+        lda #$ff
+        sta fat_current_dir_sector_idx
+        jsr read_error
+        lda #134
 .end:
         rts
 
 ; List the contents of the current directory. Assumes that file_cd* has been
 ; called at least once. Clobbers A, B, X.
 file_ls:
+        jsr fat_rewind_dir
+        bne .end                ; it already printed an error
         ldx #fat_current_dir_buffer
 .loop:
         ldb 0,x
-        beq .end                ; 0 indicates that no more entries follow
-
+        bne .not_zero
+        ; First byte of entry is 0.  Check whether we hit the guard byte (buffer
+        ; exhausted) or a real end-of-directory marker inside the buffer.
+        cpx #fat_dir_guard_byte
+        bne .end                ; real 0 terminator — no more entries
+        ; Guard byte: current sector is full; try loading the next one.
+        jsr fat_load_next_dir_sector
+        bmi .error
+        bne .end                ; no more sectors
+        ldx #fat_current_dir_buffer
+        bra .loop
+.error:
+        jmp read_error
+.not_zero:
         cmp b,#$e5              ; deleted entry
         beq .next
         jsr print_entry
@@ -505,6 +539,7 @@ file_read:
         ; We need to do A many jumps in the FAT
         ldx FD_START_CLUSTER_OFFSET,x
         jsr fat_cluster_offset
+        bne .error_fat
         jsr fat_cluster_to_sector
 
         ; We computed the start sector for the given cluster number, but we may
@@ -579,12 +614,12 @@ file_read:
         lda #130
         rts
 
-.error_file_too_long:
-        ins                     ; drop A
+.error_fat:
+        ; A already has the error number from fat_cluster_offset
+        ins                     ; drop the sector offset
         drop2                   ; drop FD struct address
-        ins                     ; drop A
+        ins                     ; drop the FD number
         ldx #0
-        lda #131
         rts
 
 ; Looks at the file descriptor in A and sets Z if the read pointer is at the end
@@ -614,10 +649,105 @@ file_at_eof:
 
 ; --- Internal helpers ---------------------------------------------------------
 
+; Makes sure that fat_current_dir_buffer has the first sector of the current
+; directory. Returns A and Z like file_cd_cluster. Clobbers A, B, X.
+fat_rewind_dir:
+        lda fat_current_dir_sector_idx
+        beq .end                ; already there
+        ldx fat_current_dir_cluster
+        jmp file_cd_cluster
+.end:
+        rts
+
+; Loads the next sector of the current directory into fat_current_dir_buffer.
+;
+; Returns: A=0  on success (Z=1, N=0)
+;          A=1  if there are no more sectors (Z=0, N=0)
+;          A>127 on error (Z=0, N=1)
+; Clobbers B, X.
+fat_load_next_dir_sector:
+        inc fat_current_dir_sector_idx
+        bne +
+        ; We only support 256 sectors, i.e. 4096 entries. This also ends loops in
+        ; the cluster chain of a damaged file system.
+        dec fat_current_dir_sector_idx
+        bra .no_more_sectors
++
+        ldd fat_current_dir_cluster
+        bne .subdir
+
+        ; Root directory.
+        ; root_sectors = fat_data_start_sector - fat_root_dir_start_sector
+        ; Both values fit in 16 bits; the difference fits in one byte (< 128
+        ; because the root entry count is capped at 2047 → at most 128 sectors).
+        ldd fat_data_start_sector
+        subd fat_root_dir_start_sector  ; B = root sector count
+        lda fat_current_dir_sector_idx
+        cba                     ; compare idx (A) with count (B): C=1 if A<B
+        bcc .no_more_sectors    ; idx >= count: directory exhausted
+
+        clr a
+        ldb fat_current_dir_sector_idx
+        addd fat_root_dir_start_sector
+        std sd_card_block_address + 2
+        clr sd_card_block_address
+        clr sd_card_block_address + 1
+        bra .load
+
+.subdir:
+        ; cluster_index = fat_current_dir_sector_idx / fat_sectors_per_cluster
+        ; sector_in_cluster = fat_current_dir_sector_idx & fat_sectors_per_cluster_mask
+        ; fat_sectors_per_cluster is a power of 2, so divide by repeated right-shifts.
+        lda fat_current_dir_sector_idx
+        ldb fat_sectors_per_cluster
+        lsr b
+        beq .no_spc_shift       ; spc = 1, cluster_index = sector_idx
+.spc_shift_loop:
+        lsr a                   ; A >>= 1 (cluster_index)
+        lsr b
+        bne .spc_shift_loop
+.no_spc_shift:
+        ; A = cluster_index (number of FAT hops from fat_current_dir_cluster)
+        ldx fat_current_dir_cluster
+        jsr fat_cluster_offset  ; X = result cluster; A=0 on success
+        beq .cluster_ok
+        cmp a,#135              ; The chain ends here, and so does the directory
+        beq .no_more_sectors
+        tst a                   ; Set Z and N
+        rts
+
+.cluster_ok:
+        jsr fat_cluster_to_sector   ; X=cluster → D=base sector; sets block address
+        ; Add the sector-within-cluster offset.
+        xgdx                    ; base sector number → X
+        ldb fat_current_dir_sector_idx
+        and b,fat_sectors_per_cluster_mask
+        abx                     ; X = base + sector_in_cluster
+        xgdx                    ; D = final sector
+        std sd_card_block_address + 2
+        ; Upper two bytes already cleared by fat_cluster_to_sector.
+
+.load:
+        ldx #fat_current_dir_buffer
+        stx sd_card_io_buffer_address
+        jsr sd_card_read_block
+        tst a
+        beq .end
+        lda #134                ; SD read error
+.end:
+        rts
+
+.no_more_sectors:
+        lda #1
+        rts
+
 ; Computes the cluster number corresponding to the A-th cluster in the FAT chain
 ; starting at cluster X. Returns the cluster number in X. A is 0 on success, and
-; contains an error number >127 otherwise. Z is also guaranteed to be set on
-; success. Clobbers A, B.
+; contains an error number >127 otherwise:
+; - 132: the chain goes through a cluster number we don't support
+; - 133: SD card read error
+; - 135: the chain has less than A+1 clusters
+; Z is set on success and cleared on error. Clobbers A, B.
 fat_cluster_offset:
         ; Figure out if we have the right FAT sector loaded. Each sector holds
         ; 256 clusters. For now we only support cluster numbers 2..254.
@@ -628,7 +758,10 @@ fat_cluster_offset:
         psh a                   ; Number of hops in the chain
 
         cpx #0
-        beq .cluster_found
+        beq .cluster_found      ; cluster 0 = root directory, no FAT entry
+
+        tst a
+        beq .cluster_found      ; 0 hops: return start cluster immediately
 
         ; Make sure we have the right FAT sector loaded. For now that's always
         ; sector 0 - we don't yet support more than that.
@@ -666,6 +799,9 @@ fat_cluster_offset:
         tsx
         ldd 1,x                 ; Current cluster number
 .loop:
+        ; Its FAT entry needs to be in the one sector we have loaded.
+        tst a
+        bne .next_cluster_too_high_error
         ; Cluster N is stored at 2*N bytes from the start
         asld
         addd #fat_buffer
@@ -673,8 +809,8 @@ fat_cluster_offset:
         ; Little-endian read of the next cluster number
         lda 1,x
         ldb 0,x
-        cmp a,#$ff              ; End-of-chain, kind of unexpected?
-        beq .cluster_found
+        cmp a,#$ff              ; End-of-chain: directory/file shorter than expected.
+        beq .cluster_too_short_error
         tsx
         std 1,x
         dec 0,x                 ; Number of hops
@@ -689,6 +825,15 @@ fat_cluster_offset:
         clr a                   ; Sets Z too
         rts
 
+.cluster_too_short_error:
+        ins                     ; Drop hop count
+        drop2                   ; Drop cluster number
+        lda #135
+        rts
+
+.next_cluster_too_high_error:
+        ins                     ; Drop hop count
+        drop2                   ; Drop cluster number
 .cluster_too_high_error:
         lda #132
         rts
@@ -734,11 +879,34 @@ find_dir_entry:
         ldx #fat_current_dir_buffer
         pshx
 
+        jsr fat_rewind_dir
+        beq +
+        jmp .error              ; too far for a branch
++
+        ldx #fat_current_dir_buffer
+
 .dir_entry_loop:
         ; Precondition: X points to the start of a directory entry
         ldb 0,x                 ; First directory entry byte
-        beq .error              ; 0 indicates that no more entries follow
+        bne .check_deleted
+        ; First byte is 0.  Distinguish guard byte (buffer full) from a real
+        ; end-of-directory marker inside the buffer.
+        cpx #fat_dir_guard_byte
+        bne .error              ; real 0 terminator
+        ; Guard byte hit — try loading the next directory sector.
+        jsr fat_load_next_dir_sector
+        bne .error              ; no more sectors, or a read error
+        ; Reset the dir-entry pointer and the search-string copy on the stack,
+        ; then restart the scan from the beginning of the new sector.
+        tsx
+        ldd 4,x                 ; name_copy1 (original, never incremented)
+        std 2,x                 ; reset name_copy2
+        ldd #fat_current_dir_buffer
+        std 0,x                 ; reset dir entry pointer
+        xgdx                    ; X = fat_current_dir_buffer
+        bra .dir_entry_loop
 
+.check_deleted:
         cmp b,#$e5              ; deleted entry
         beq .next_dir_entry
 
@@ -831,7 +999,7 @@ find_dir_entry:
         std 0,x
         xgdx                    ; .dir_entry_loop requires X to be a directory
                                 ; entry pointer.
-        bra .dir_entry_loop
+        jmp .dir_entry_loop
 
 .error:
         ldx #0
