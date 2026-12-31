@@ -1,8 +1,9 @@
 # Project list
 
 Status as of 2026-12-25, after going over all schematics, layouts, GreenPAK
-designs, the ROM, and the emulator (IO board layout: 2026-12-31). The IO board
-comes first, everything else is independent of it.
+designs, the ROM, and the emulator. The IO board (hardware, GreenPAK logic,
+timing, and the ROM code for it) was reviewed again on 2026-12-31. It comes first,
+everything else is independent of it.
 
 How each issue was found:
 
@@ -11,15 +12,17 @@ How each issue was found:
 - **[datasheet]**: the design contradicts the datasheet
 - **[read]**: from reading the code or schematic only, not confirmed
 
-Not checked: the logic inside the GreenPAK designs (only which signal is on which
-pin), the Pico firmware, and anything on actual hardware.
+Not checked: the logic inside the GreenPAK designs of the other boards (only which
+signal is on which pin), the Pico firmware, and anything on actual hardware.
 
 ## 1. IO board: before ordering the PCB
 
 Schematic and layout:
 
 - [ ] Print the board at 1:1 and check the battery holder (Linx BAT-HLD-001)
-  against the real part. Its two drawings disagree about the pad positions.
+  against the real part. Its two drawings disagree about the pad positions. Also
+  check the SD card socket, and that a coin cell slides in from the board edge
+  without hitting the screw heads.
 - [ ] Check that the PS/2 port lines up with the ports on the other boards. Open
   since the April 2025 routing commit.
 
@@ -33,12 +36,23 @@ all other boards they do. **[tool]**
   on different pins. The design has the data bits on IO1 and IO8 to IO14, the
   board on IO5 and IO8 to IO14. Check their order too.
   PS/2 needs pull-ups on clock and data and there are none on the board, so
-  enable the internal ones on the new pins.
+  enable the internal ones (10k) on the new pins, with Schmitt trigger inputs and
+  the glitch filter on the clock.
+  There aren't enough flip-flops to hold a finished byte (18 needed, 17
+  available), so the ROM has to read it before the next one starts. Holding the
+  PS/2 clock low until then would work, but only once the ROM reads every byte:
+  the Pause key code doesn't.
 - [ ] U5, `io_spi_delay`: made for the other chip package (STQFN, the board has
   TSSOP) and all signals are on different pins. The board also has the clear
   signal of the '595 on it, which has no counterpart in the design.
   Enable the internal pull-up on the SD chip select input (IO3, from CA2 of the
   65C22), so that the card isn't selected at random between reset and `spi_init`.
+  It has to be 10k, the weaker ones may lose against the bus hold of the 65C22.
+  **[datasheet]**
+- [ ] U5: reset the bit counter while SD chip select is high. It has no reset now,
+  so one stray clock shifts all bytes until the next power cycle. **[tool]**
+- [ ] U5: keep SD_DI high while SD_DI_HIGH (IO0, from PA3 of the 65C22) is high,
+  with the internal 10k pull-down on IO0. See the block read in the ROM section.
 - [ ] Don't program the current files onto the new board: some outputs would end
   up on pins that other chips drive.
 
@@ -51,6 +65,16 @@ all other boards they do. **[tool]**
   load capacitance to match C9 and C10. The chip supports 6 to 9 pF, but 9 pF
   needs different capacitors. 12.5 pF is explicitly not recommended.
 - [ ] Test the RTC, also while typing.
+- [ ] Check that the 65C22 on the breadboard is a W65C22S running directly off the
+  CPU clock. It wants clock edges below 5 ns, the HD6301 only promises 20 ns, so
+  having seen it work is what we rely on. **[datasheet]**
+
+First power-up of the IO board:
+
+- [ ] Program U1 while the 65C22 is out of its socket. A blank U1 leaves the chip
+  select of the 65C22 floating, so it could drive the data bus at any time.
+  **[datasheet]**
+- [ ] Connect the reset on the CPU board first, see section 7.
 
 ## 3. ROM bugs
 
@@ -66,6 +90,21 @@ all other boards they do. **[tool]**
   the first case the CPU might also see an interrupt without a source, which
   invokes the monitor. Use `IO_IRA_NH` in `i2c.inc`; the emulator needs to learn
   that register first. The same goes for the `aim` in `i2c_init`. **[test]**
+- [ ] **Block reads send bytes that look like SD commands.** `spi_receive_block`
+  sends its loop counter to the card, which includes a CMD12 (stop transmission).
+  By the SD specification that can disturb the read. Set PA3 high during the
+  loop, together with the U5 change. Without it: send $FF, which costs 3 more
+  cycles per byte. **[datasheet]**
+- [ ] `io_init` doesn't clear the interrupt flags or `io_timer1_callback`, and
+  `io_irq` looks at flags of disabled interrupts too. A leftover timer 1 flag can
+  jump to a random address. **[read]**
+- [ ] `send_cmd58` takes a card that doesn't answer for a working SDHC card, and
+  leaves the card selected if it reports an error. **[read]**
+- [ ] SD card initialization runs at 500 kHz, the limit is 400 kHz. **[datasheet]**
+- [ ] `clr IO_SR` accesses the shift register twice, as `clr` reads before it
+  writes. Use a store in `spi_send_byte_00`. **[datasheet]**
+- [ ] `i2c_init` doesn't free the bus if a reset interrupted the RTC halfway through
+  a byte. Send 9 clocks. **[read]**
 - [ ] `rtc_init` resets the seconds and weekday each time, so the battery backup
   is of little use. Only set ST and VBATEN if they aren't set yet. **[test]**
 - [ ] The RTC code ignores missing ACKs. Without a chip it shows `3F:FF:7F`.
@@ -108,6 +147,8 @@ all other boards they do. **[tool]**
 
 - [ ] 65C22: register 15 (port A without clearing CA1) is missing, and bit 7 of
   IER should read as 1. **[read]**
+- [ ] CPU: `clr` on a memory address doesn't do the read before the write that the
+  real CPU does. **[datasheet]**
 - [ ] TL16C2550: reading the interrupt ID register returns the wrong register
   (offset 1 instead of 2), and setting the baud rate sends the divisor out as
   MIDI data. **[read]**
@@ -119,8 +160,13 @@ all other boards they do. **[tool]**
 
 ## 7. Next revisions of the other boards
 
-These work, there is no rush. The bus connections of all boards are consistent.
+These work, there is no rush except for the CPU board's reset. The bus connections
+of all boards are consistent.
 
+- [ ] **CPU board: the bus reset is never driven.** Power-up and the reset button only
+  reset the CPU, so the 65C22 starts in a random state and can drive port B
+  against the '595 until `io_init` runs. Add a BAT54W from the bus reset (anode)
+  to pin 2 of U1, the APX811 (cathode). **[tool]**
 - Programmer: pull-ups on all OE pins and D0 to D7. v1.0 needs these reworked
   onto it. Jumpers for the power rails, power filtering.
 - Pico graphics: reset button, power-up problems, reads and interrupts.
