@@ -18,8 +18,32 @@ around this chip. The idea is to build this off of modular components and a
 shared bus so we can start small and build up piece by piece.
 
 Currently I have a working device with Arduino-like ease of programmability, PS2
-keyboard input, HDMI video output. It's complete enough for a working 'Snake'
-clone that can be played over both serial console and video out.
+keyboard input, HDMI video output, OPL3 sound, and MIDI input. It can also read
+files from a FAT16 formatted SD card, on a breadboard for now. It's complete
+enough for a working 'Snake' clone that can be played over both serial console
+and video out.
+
+See [PROJECTS.md](PROJECTS.md) for known issues and what's planned next.
+
+## Building and running the emulator
+
+You don't need any of the hardware to try this out, there is an emulator for the
+whole system. It needs CMake, Ninja, a C++23 compiler, and SDL3. RtMidi is
+optional. The assembler is built along with everything else.
+
+```sh
+git clone --recurse-submodules https://github.com/lgugelmann/HD6301_thing.git
+cd HD6301_thing
+mkdir build && cd build
+cmake .. -G Ninja
+ninja
+./emulator/emulator --rom_file=asm/rom.bin
+```
+
+This gets you to the monitor prompt. Try `list` to see the available programs and
+`run snake` to start one. See the [emulator](emulator/README.md) docs for more,
+including how to set up an SD card image, and the [asm](asm/README.md) docs for
+how to write the ROM to actual hardware.
 
 ## Getting started on a breadboard
 
@@ -78,7 +102,7 @@ well-hidden in the datasheet or not documented at all.
   too. At that point in time a typical 5V ROM might not even have powered up yet
   and you get all sorts of fun non-deterministic behavior. Something like a
   Diodes Inc. `APX811-46` is a great way to satisfy that requirement as it keeps
-  reset low after power-up for 100-200ms.  Alternatively, the datasheet seems to
+  reset low after power-up for 140-280ms.  Alternatively, the datasheet seems to
   suggest that the reset line has a Schmitt-trigger input. That would make an RC
   circuit with a long time constant also workable. Have not tried that.
 - Exiting the standby mode requires holding reset low 20ms longer than STBY.
@@ -101,19 +125,27 @@ one was meant to go into a car too.
 
 On the hardware side the repository contains
 - The main CPU board. This can be used as a fully functional standalone
-  single-board computer with 32kB RAM and ROM.
-- A programming board to make programming the main CPU board as easy as
-  programming an Arduino. This is a Raspberry Pi Pico-based board for USB
-  connectivity to a host computer. It can put the main CPU into standby, take
-  over the bus, and read or write to RAM/ROM as needed.
-- A "video chip" board with HDMI output. This is another Pi Pico-based board
-  that implements various graphical modes like a 100x40 or 100x75 text terminal
-  with 6-bit color for each foreground and background. On the HDMI side it's
-  800x600 pixel. On the bus it presents 64 write-only registers that implement
-  various commands like setting characters, colors, or doing cursor moves.
+  single-board computer with 32kB RAM and ROM. The top 256 bytes of RAM are
+  given up for the [I/O address space](#io-address-map).
+- A [programming board](programmer_board/README.md) to make programming the main
+  CPU board as easy as programming an Arduino. This is a Raspberry Pi Pico-based
+  board for USB connectivity to a host computer. It can put the main CPU into
+  standby, take over the bus, and read or write to RAM/ROM as needed.
+- A ["video chip" board](pico_graphics/README.md) with HDMI output. This is
+  another Pi Pico-based board that implements various graphical modes like a
+  100x40 or 100x75 text terminal with 6-bit color for each foreground and
+  background. On the HDMI side it's 800x600 pixel. On the bus it presents 64
+  write-only registers that implement various commands like setting characters,
+  colors, or doing cursor moves.
+- An [audio board](opl3_sound/README.md) based around the OPL3 FM synthesis chips.
+- A MIDI board (`midi`) with a TL16C2550 UART.
 
-Currently in progress are:
-- An audio board based around the OPL3 FM synthesis chips.
+Currently in progress is:
+- An I/O board (`io_board`) based around a W65C22, with an SD card slot, a PS2
+  keyboard port, and a battery-backed real-time clock. The design is done, but it
+  hasn't been built yet.
+
+There is also a template for new boards in `board_template`.
 
 ### Software
 
@@ -126,28 +158,35 @@ libraries for PS2 keyboard handling and more.
 There are also various test programs as well as a 'Snake' clone and a simple
 audio sequencer.
 
-See the docs in the 'asm' folder for more details.
+See the [docs in the 'asm' folder](asm/README.md) for more details.
 
 #### Emulator
 
 The `emulator` folder contains a full-system emulator for the HD6301V1 computer.
 It emulates the CPU, I/O, graphics, sound, keyboard, and SD card. See
-`emulator/README.md` for details on building and running it.
+[emulator/README.md](emulator/README.md) for details on building and running it.
 
-The emulator includes an extensive test suite with ~314 declarative CPU
+The emulator includes an extensive test suite with declarative CPU
 instruction tests (in `emulator/testdata/instructions/`) and GoogleTest-based
 peripheral tests. Run `ctest` from the build directory to execute all tests.
 
 #### Supporting software
 
 - Much of the glue logic (address decoding, PS2 serial/parallel decoding, etc.)
-  is implemented with GreenPAK SLG46826 programmable logic chips (see
-  below). The 'greenpak' folder contains a simple python script to program these
-  chips via i2c using an FTDI232h breakout board.
+  is implemented with GreenPAK SLG46826 programmable logic chips. The 'greenpak'
+  folder contains most of the designs, and a simple python script to program
+  these chips via i2c using an FTDI232h breakout board. The designs for the I/O
+  board are in `io_board`.
 - The 'pico\_programmer' and 'pico\_graphics' folders contain the respective
-  software for those those chips. The pico programmer has two parts: one to go
+  software for those chips. The pico programmer has two parts: one to go
   onto the Pi Pico and a Python program to interface with it via serial port to
   do the actual programming.
+- The 'disassembler' folder contains a disassembler for the HD6301. It's also
+  used for the disassembly view in the emulator.
+- The 'tools' folder contains small utilities to create and inspect SD card
+  images and MIDI files, and to convert instruments for the OPL3.
+- The [internal\_rom](internal_rom/README.md) folder has the dump of the internal
+  ROM, see above.
 
 ## Bus documentation
 
@@ -174,8 +213,8 @@ All modules communicate over the following shared bus.
 | 36         | 5V                  | Only one device is allowed to power this                                     |
 | 37         | C1                  | Control line 1, up to the exact devices on the bus to decide what this does. |
 | 38         | C2                  | Control line 2, up to the exact devices on the bus to decide what this does. |
-| 39         | RESETB              | Active low reset. Open drain. Pullup on CPU board.                           |
-| 40         | IRQB                | Active low interrupt. Open drain. Pullup on CPU board.                       |
+| 39         | RESETB              | Active low reset. Open drain. Pullup on CPU board. See below.                |
+| 40         | IRQB                | Active low interrupt. Open drain. Pullup on CPU board. See below.            |
 
 This is 40 pins as it's easy to find 40pin IDC connectors and ribbon cables. The
 power / GND pins are mirrored so that an upside-down connector has them in the
@@ -190,112 +229,34 @@ coordinated.
 
 Logic levels are assumed 5V CMOS.
 
+The current CPU board only listens to RESETB, it doesn't drive it. At power-up
+and when pressing the reset button only the CPU itself gets a reset. Other
+boards can't rely on it and need to be initialized in software.
+
+Chips with an interrupt output that also drives high, like the W65C22S, need a
+diode towards the bus. Use a Schottky diode with the anode on the bus side.
+
 This is not how one designs for signal integrity - but it works well enough for
 me. The user-friendliness of getting a ribbon cable to a breadboard to prototype
 the next module is the overriding concern here.
+
+### I/O address map
+
+I/O lives in `$7F00` to `$7FFF`, right below the ROM. New boards can use the
+unused part.
+
+| Addresses        | Used by                      |
+|------------------|------------------------------|
+| `$7F00`..`$7F1F` | Unused                       |
+| `$7F20`..`$7F3F` | I/O board, W65C22            |
+| `$7F40`..`$7F7F` | MIDI board, TL16C2550        |
+| `$7F80`..`$7FBF` | OPL3 sound board             |
+| `$7FC0`..`$7FFF` | Graphics board               |
+
+See `asm/include/memory_map.inc` for the rest of the memory map.
 
 ### Bus details for HD6301 board
 
 | Pin number | Function | Notes                                                                            |
 |------------|----------|----------------------------------------------------------------------------------|
 | 38         | STBYB    | Active low standby signal. For Pico Programmer to make HD6301 let go of the bus. |
-
-## Work log
-
-This section contains possible projects and the state of the current in-progress
-pieces of work.
-
-### Faster SD card reads
-
-The next goal is to get faster SD card reads as described in `asm/README.md`.
-This means emulating the schematic in `io_board` in the emulator.
-
-Tasks:
-
-- Emulator:
-  - ~~Create basic shift register output support in W65C22~~
-  - ~~Figure out how to emulate clock inversion and delay~~
-  - ~~Emulate a serial-in, parallel-out shift register like 74'164 series.~~
-  - ~~Connect the above two pieces in-between the W65C22 and the current SPI emulation.~~
-- ASM
-  - ~~Update the code to use SR instead of bit-banging on a port for SPI~~
-- Hardware
-  - ~~Actually try the approach in real hardware~~ \[done, down to ~10ms\]
-  - Write out schematics and design the board
-
-### Documentation and repository cleanup
-
-Any day now! This README file is badly outdated vs the state of the project. It
-doesn't mention the emulator at all for example. The various hardware modules
-should also be listed and better documented.
-
-Tasks:
-
-- Pick a standard for how to structure the individual module folders and stick to it
-  - Put a README.md with each module, and document all known hardware issues.
-  - I don't like the catch-all `greenpak` folder. That should go with the modules.
-- Get rid of the `ft231x_programmer` stuff. It's an early idea that's now badly
-  outdated.
-- Rename `board` to something better.
-- Add README.md to the `tools` folder.
-- Update this file with a better overall description. It's very very out of date.
-
-### General ASM improvements
-
-Tasks:
-
-- Define and implement a standard for error reporting. With FAT16, MIDI decoding
-  etc there is some complex logic that could benefit from a standard way to pass
-  around errors and refer to standard error strings for them.
-
-### FAT16 improvements
-
-The current FAT16 code is read-only and is limited to using only one sector of
-FAT (so only 254 clusters). This is not an actual limitation yet. The APIs are a
-bit wonky, the error reporting inconsistent.
-
-Tasks:
-
-- Implement write support
-  - Goal: Snake should get persistent high scores.
-- Implement support for using more than just the first FAT sector
-
-### Expanding the programmer board to be a runtime monitor thing too
-
-Right now the programmer board has the ability to read almost the entire bus
-(data, address, IRQ), but we're not doing anything with that. An idea would be
-to also plumb CLK back to the Pico and very quickly sample the bus on clock
-edges. Wiring-wise this should be possible on the existing board by changing the
-GreenPAK setup - the C1 pin is unused on the Pico side.
-
-It's not clear that we can do this fast enough (easily), but it's worth trying
-out. It's probably very much possible to do the hard way as we can bit-bang at
-400+MHz for the DVI out using PIO.
-
-Some math:
-
-- The internets claim that Pico interrupt latency can be brought down to
-  100-200ns. A busy-loop on the pin state ~70ns.
-- The LVC245 in use take 10ns max to go from OE to data available.
-- No idea how fast one can read 8 data pins - but probably tens of ns. Say 50 as
-  an upper bound.
-
-If we take some upper bounds we get 200 trigger + 3 * (10 + 50) ~= 400ns. We
-have 500ns budget between clock edges so this sounds doable. Afterwards we have
-500 more ns to do some data processing until the next interesting edge.
-
-Assume we have ~100k of RAM free (total 264k, seems reasonable). If we store 3
-bytes per clock cycle we get roughly 30ms of data in a buffer before we run
-over. In total we generate 3MB/s. Getting those off the Pico in a continuous
-fashion does not seem doable without trickery. The theoretical maximum is
-12Mbit/s, or 1.5MB/sec. In practice folks seem to get somewhere between 500 and
-850 KiB/sec. The minimum information needed to code the instructions would be:
-instruction, address (if needed), data. A 3-byte instruction typically takes 4
-cycles and would have 4 bytes of data total (1 instruction, 2 address, 1
-data). We'd get a factor 3 compression here if that's the average case. It might
-just barely be possible to stream things continuously.
-
-Tasks:
-
-- Rework the GreenPAK setup to get the clock back to a Pico input pin.
-- See how fast the IRQ triggers and whether we can sample the bus on time.

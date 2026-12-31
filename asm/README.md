@@ -11,7 +11,7 @@ ps2 decoding, code to talk to the serial or graphical terminal and more.
 The code and Makefiles here are written to use the
 [AS](http://john.ccac.rwth-aachen.de:8000/as/) assembler. It's very
 feature-packed, in active development, and one of the few that also supports the
-4 extra instructions that the HD6301 introduced.
+6 extra instructions that the HD6301 introduced.
 
 ## Basic design
 

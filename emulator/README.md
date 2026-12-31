@@ -56,12 +56,14 @@ NOTE: The CMake setup is not particularly great. For example it doesn't set up
 
 ## Creating a ROM file to run
 
-In the `/asm` directory run `make rom` to create a combined monitor / programs
-rom (called `/asm/rom.bin`). You can also create just the monitor ROM (`make
-monitor`), or the programs ROM. However note that the latter can't run without
-the monitor one though.
+The top-level CMake build assembles the ROM along with the emulator. To build just
+the ROM, run `ninja rom` (or `make rom`) in the build directory. This creates a
+combined monitor / programs ROM called `asm/rom.bin` there, and a list of symbols
+for the disassembly view in `asm/symbols.txt`. You can also create just the
+monitor ROM with the `monitor` target, or the programs ROM with `programs`. Note
+that the latter can't run without the monitor one though.
 
-See the documentation there for the prerequisites for assembling a ROM image.
+See the [documentation there](../asm/README.md) for more on the ROM.
 
 ## Running the emulator
 

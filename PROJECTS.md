@@ -74,7 +74,7 @@ First power-up of the IO board:
 - [ ] Program U1 while the 65C22 is out of its socket. A blank U1 leaves the chip
   select of the 65C22 floating, so it could drive the data bus at any time.
   **[datasheet]**
-- [ ] Connect the reset on the CPU board first, see section 7.
+- [ ] Optional: connect the reset on the CPU board first, see section 7.
 
 ## 3. ROM bugs
 
@@ -160,15 +160,17 @@ First power-up of the IO board:
 
 ## 7. Next revisions of the other boards
 
-These work, there is no rush except for the CPU board's reset. The bus connections
-of all boards are consistent.
+These work, there is no rush. The bus connections of all boards are consistent.
 
 - [ ] **CPU board: the bus reset is never driven.** Power-up and the reset button only
   reset the CPU, so the 65C22 starts in a random state and can drive port B
-  against the '595 until `io_init` runs. Add a BAT54W from the bus reset (anode)
-  to pin 2 of U1, the APX811 (cathode). **[tool]**
+  against the '595 until `io_init` runs. Add a Schottky diode from the bus reset
+  (anode) to pin 2 of U1, the APX811 (cathode) in the next revision. The current
+  board can be reworked with a 1N5711 from R2 to U1. That's optional, the
+  breadboard runs without it. **[tool]**
 - Programmer: pull-ups on all OE pins and D0 to D7. v1.0 needs these reworked
-  onto it. Jumpers for the power rails, power filtering.
+  onto it. Jumpers for the power rails, power filtering. There's also an idea for a
+  bus monitor in its README.
 - Pico graphics: reset button, power-up problems, reads and interrupts.
 - OPL3: I2C pull-ups for the GreenPAK, volume doesn't go all the way down.
 - Design rule checks: 17 clearance violations on the programmer (down to 0.12 mm
@@ -178,8 +180,8 @@ of all boards are consistent.
 
 ## 8. Cleanup
 
-- [ ] Update the main README, it's very out of date.
-- [ ] Move the GreenPAK designs next to their boards, add a README for each board.
-- [ ] Rename `board`, remove the old `ft231x` programmer.
+- [ ] Move the GreenPAK designs next to their boards, add a README for each board
+  and for `tools`.
+- [ ] Rename `board`, remove the old `ft231_decoder` GreenPAK design.
 - [ ] Decide what to do with the old branches: `aitest` here, and
   `ai-generated-tests` and `fixture-tests` on emu.
