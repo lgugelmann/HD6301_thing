@@ -137,6 +137,10 @@ First power-up of the IO board:
 
 - [ ] RTC: routine and command to set the time, and show the date. Stop the
   oscillator while setting it, as per datasheet.
+- [ ] RTC: use the MFP pin, which is on PA4 of the 65C22. Set it to a 1 Hz square
+  wave or an alarm, and check it from a timer interrupt with `IO_IRA_NH`. Don't do
+  I2C in the interrupt. `spi_init` overwrites the timer bits in the ACR, fix that
+  first if this uses timer 1. The emulator needs to learn about MFP too.
 - [ ] Faster SD card reads, see `asm/README.md`.
 - [ ] Monitor: `help` and memory hexdump commands.
 - [ ] A common way to report errors.
