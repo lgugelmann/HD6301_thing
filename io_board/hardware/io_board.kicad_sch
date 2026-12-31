@@ -5500,10 +5500,6 @@
 		(uuid "6dfb6fa9-d8ed-4d06-9645-4488add285cd")
 	)
 	(no_connect
-		(at 153.67 128.27)
-		(uuid "7037a228-5f6d-48b7-8f9e-7da1705021fe")
-	)
-	(no_connect
 		(at 152.4 100.33)
 		(uuid "73787dfc-1098-4a67-b2b2-57c6cb5cb0e3")
 	)
@@ -5530,10 +5526,6 @@
 	(no_connect
 		(at 222.25 39.37)
 		(uuid "a3ff5013-f39d-4c80-b28b-31ef0e838b1c")
-	)
-	(no_connect
-		(at 118.11 85.09)
-		(uuid "a4de2ac6-3705-4fcf-886a-59b3a7a98ef2")
 	)
 	(no_connect
 		(at 54.61 153.67)
@@ -8282,6 +8274,26 @@
 			(type default)
 		)
 		(uuid "fd581b2f-60e0-42a0-8303-c081c9f76db0")
+	)
+	(label "SD_DI_HIGH"
+		(at 118.11 85.09 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "d33fbae7-8584-4683-839d-f6a29382925c")
+	)
+	(label "SD_DI_HIGH"
+		(at 153.67 128.27 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "13756aaf-b635-4dc8-8a76-0ae9e94d3f2f")
 	)
 	(label "A15"
 		(at 54.61 137.16 0)
